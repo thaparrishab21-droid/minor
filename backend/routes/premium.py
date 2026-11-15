@@ -1,3 +1,11 @@
+import os
+import sys
+
+# Ensure backend root is in sys.path for direct imports
+backend_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
+if backend_dir not in sys.path:
+    sys.path.insert(0, backend_dir)
+
 from flask import Blueprint, request, jsonify
 from flask_jwt_extended import jwt_required, get_jwt_identity
 from marshmallow import ValidationError
@@ -45,16 +53,32 @@ premium_bp = Blueprint('premium', __name__, url_prefix='/api')
 @premium_bp.route('/copilot/chat', methods=['POST'])
 @jwt_required()
 def copilot_chat():
-    data = request.get_json() or {}
-    query = data.get('query', '').strip()
-    if not query:
+    data = request.get_json(silent=True) or {}
+    query = data.get('query')
+    if not query or not isinstance(query, str) or not query.strip():
         return jsonify({"message": "Query cannot be empty"}), 400
         
+    query = query.strip()
+    if len(query) > 2000:
+        return jsonify({"message": "Query exceeds maximum limit of 2000 characters"}), 400
+
+    history = data.get('history', [])
+    if not isinstance(history, list):
+        history = []
+
+    # Identify user to scope permissions & context
+    current_user_email = get_jwt_identity()
+    employee = Employee.query.filter_by(email=current_user_email).first() if current_user_email else None
+
     try:
-        response_text = ask_esg_copilot(query)
+        response_text = ask_esg_copilot(query, history=history, user=employee)
         return jsonify({"response": response_text}), 200
     except Exception as e:
-        return jsonify({"message": "Error contacting AI Copilot", "error": str(e)}), 500
+        print(f"Error in copilot_chat endpoint: {e}")
+        return jsonify({
+            "message": "Error contacting AI Copilot",
+            "response": "### Summary\nI encountered an unexpected issue while processing your request.\n### Recommendations\n- Please retry your question in a moment.\n- Ensure the backend service is operational."
+        }), 200
 
 
 # ==========================================

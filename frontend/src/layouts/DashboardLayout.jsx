@@ -63,22 +63,34 @@ const DashboardLayout = () => {
   }, [chatMessages, chatOpen]);
 
   const handleSendMessage = async (e) => {
-    e.preventDefault();
-    if (!chatInput.trim() || chatLoading) return;
+    if (e && e.preventDefault) e.preventDefault();
+    const userMessage = chatInput.trim();
+    if (!userMessage || chatLoading) return;
 
-    const userMessage = chatInput;
-    setChatMessages(prev => [...prev, { sender: 'user', text: userMessage }]);
+    const updatedMessages = [...chatMessages, { sender: 'user', text: userMessage }];
+    setChatMessages(updatedMessages);
     setChatInput('');
     setChatLoading(true);
 
+    // Build conversational history excluding initial bot welcome greeting and current message
+    const historyPayload = updatedMessages
+      .slice(1, -1)
+      .map(m => ({ sender: m.sender, text: m.text }));
+
     try {
-      const response = await api.post('/copilot/chat', { query: userMessage });
-      setChatMessages(prev => [...prev, { sender: 'bot', text: response.data.response }]);
+      const response = await api.post('/copilot/chat', { 
+        query: userMessage,
+        history: historyPayload
+      });
+      if (response.data && response.data.response) {
+        setChatMessages(prev => [...prev, { sender: 'bot', text: response.data.response }]);
+      }
     } catch (error) {
       console.warn("Copilot chat query failed:", error);
+      const errorMsg = error.response?.data?.message || "I apologize, but I encountered an error communicating with the ESG Copilot service.";
       setChatMessages(prev => [...prev, {
         sender: 'bot',
-        text: "### Summary\nI apologize, but I encountered an error communicating with the ESG Copilot service.\n### Recommendations\n- Verify the backend server is running.\n- Try again in a moment."
+        text: `### Summary\n${errorMsg}\n### Recommendations\n- Verify the backend server is running.\n- Try again in a moment.`
       }]);
     } finally {
       setChatLoading(false);
@@ -89,12 +101,28 @@ const DashboardLayout = () => {
     if (!text) return null;
     const lines = text.split('\n');
     return lines.map((line, idx) => {
-      if (line.startsWith('### ')) {
+      if (line.startsWith('### ') || line.startsWith('## ') || line.startsWith('# ')) {
+        const cleanTitle = line.replace(/^#{1,3}\s+/, '');
         return (
-          <h4 key={idx} className="text-xs font-bold text-slate-800 dark:text-white uppercase tracking-wider mt-4 mb-2 first:mt-0 flex items-center">
+          <h4 key={idx} className="text-xs font-bold text-slate-800 dark:text-white uppercase tracking-wider mt-3.5 mb-1.5 first:mt-0 flex items-center">
             <Sparkles className="w-3.5 h-3.5 mr-1.5 text-emerald-500 shrink-0" />
-            {line.replace('### ', '')}
+            {cleanTitle}
           </h4>
+        );
+      }
+
+      // Markdown tables support
+      if (line.trim().startsWith('|') && line.trim().endsWith('|')) {
+        if (line.includes('---')) return null;
+        const cells = line.split('|').map(c => c.trim()).filter((_, i, arr) => i > 0 && i < arr.length - 1);
+        return (
+          <div key={idx} className="flex space-x-2 py-0.5 border-b border-slate-100 dark:border-slate-800 text-[11px]">
+            {cells.map((cell, cIdx) => (
+              <span key={cIdx} className="flex-1 text-slate-700 dark:text-slate-300 font-medium break-words">
+                {cell}
+              </span>
+            ))}
+          </div>
         );
       }
       
@@ -115,7 +143,7 @@ const DashboardLayout = () => {
       
       const renderedLine = parts.length > 0 ? parts : line;
 
-      if (line.trim().startsWith('- ')) {
+      if (line.trim().startsWith('- ') || line.trim().startsWith('* ')) {
         const bulletContent = line.trim().substring(2);
         let bulletParts = [];
         let bLastIndex = 0;
@@ -136,6 +164,16 @@ const DashboardLayout = () => {
           <li key={idx} className="list-disc list-inside text-xs ml-2 py-0.5 text-slate-650 dark:text-slate-350">
             {finalBullet}
           </li>
+        );
+      }
+
+      if (/^\d+\.\s/.test(line.trim())) {
+        const numContent = line.trim().replace(/^\d+\.\s/, '');
+        return (
+          <div key={idx} className="text-xs ml-2 py-0.5 text-slate-650 dark:text-slate-350 flex items-start">
+            <span className="font-bold mr-1.5 text-emerald-500">{line.trim().match(/^\d+\./)[0]}</span>
+            <span>{numContent}</span>
+          </div>
         );
       }
 
@@ -492,13 +530,19 @@ const DashboardLayout = () => {
             onSubmit={handleSendMessage}
             className="flex items-center space-x-2 p-3 border-t border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-darkbg-950/20"
           >
-            <input 
-              type="text"
+            <textarea 
+              rows={1}
               value={chatInput}
               onChange={(e) => setChatInput(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && !e.shiftKey) {
+                  e.preventDefault();
+                  handleSendMessage(e);
+                }
+              }}
               placeholder="Ask Copilot (e.g. Which department has highest emissions?)..."
               disabled={chatLoading}
-              className="flex-1 px-3.5 py-2 text-xs rounded-xl bg-white border border-slate-200 focus:ring-2 focus:ring-emerald-500 dark:bg-darkbg-950 dark:border-slate-800 dark:text-slate-100 outline-none transition-all placeholder:text-[10px]"
+              className="flex-1 px-3.5 py-2 text-xs rounded-xl bg-white border border-slate-200 focus:ring-2 focus:ring-emerald-500 dark:bg-darkbg-950 dark:border-slate-800 dark:text-slate-100 outline-none transition-all placeholder:text-[10px] resize-none overflow-y-auto max-h-20"
             />
             <button
               type="submit"

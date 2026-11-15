@@ -2,7 +2,18 @@
   "python.defaultInterpreterPath": "${workspaceFolder}/backend/venv/Scripts/python.exe",
   "python.interpreterPath": "${workspaceFolder}/backend/venv/Scripts/python.exe",
   "python.analysis.extraPaths": [
-    "${workspaceFolder}/backend"
+    "${workspaceFolder}/backend",
+    "${workspaceFolder}/Odoo/backend",
+    "${workspaceFolder}/backend/routes",
+    "${workspaceFolder}/backend/services",
+    "${workspaceFolder}/backend/models"
+  ],
+  "python.autoComplete.extraPaths": [
+    "${workspaceFolder}/backend",
+    "${workspaceFolder}/Odoo/backend",
+    "${workspaceFolder}/backend/routes",
+    "${workspaceFolder}/backend/services",
+    "${workspaceFolder}/backend/models"
   ],
   "python.analysis.useLibraryCodeForTypes": true,
   "css.customData": [

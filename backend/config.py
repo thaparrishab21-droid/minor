@@ -1,4 +1,10 @@
 import os
+import sys
+
+BASE_DIR = os.path.abspath(os.path.dirname(__file__))
+if BASE_DIR not in sys.path:
+    sys.path.insert(0, BASE_DIR)
+
 from datetime import timedelta
 from dotenv import load_dotenv
 
@@ -26,3 +32,7 @@ class Config:
     
     # CORS Settings
     CORS_HEADERS = 'Content-Type'
+
+    # Gemini API configurations
+    GEMINI_API_KEY = os.environ.get('GEMINI_API_KEY', None)
+    GEMINI_MODEL = os.environ.get('GEMINI_MODEL', 'gemini-3.1-flash-lite')
