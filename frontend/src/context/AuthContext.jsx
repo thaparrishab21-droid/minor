@@ -48,6 +48,30 @@ export const AuthProvider = ({ children }) => {
     }
   };
 
+  const register = async ({ email, password, confirmPassword, role = 'Employee', name = '' }) => {
+    setLoading(true);
+    try {
+      const response = await api.post('/auth/register', {
+        email,
+        password,
+        confirm_password: confirmPassword,
+        role,
+        name
+      });
+      const { token: receivedToken, user: receivedUser } = response.data;
+
+      localStorage.setItem('token', receivedToken);
+      setToken(receivedToken);
+      setUser(receivedUser);
+      setLoading(false);
+      return { success: true, user: receivedUser };
+    } catch (error) {
+      setLoading(false);
+      const msg = error.response?.data?.message || 'Account creation failed. Please try again.';
+      return { success: false, message: msg };
+    }
+  };
+
   const logout = async () => {
     try {
       // Best effort backend notification
@@ -78,6 +102,7 @@ export const AuthProvider = ({ children }) => {
     token,
     loading,
     login,
+    register,
     logout,
     refreshUser,
     isAdmin,
