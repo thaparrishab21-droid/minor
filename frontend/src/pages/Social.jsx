@@ -80,7 +80,7 @@ const Social = () => {
     try {
       const res = await api.post(`/csr-activities/${activityId}/register`);
       if (res.data?.status === 'Approved') {
-        setSuccessMsg("Registered and approved automatically — no evidence proof required for Admin.");
+        setSuccessMsg("Successfully joined! Your participation is approved.");
       } else {
         setSuccessMsg("Successfully registered! You can now participate in this activity.");
       }
@@ -157,7 +157,7 @@ const Social = () => {
             <h1 className="text-xl font-bold text-slate-900 dark:text-white">CSR & Team Participations</h1>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
               {isAdmin
-                ? 'Browse CSR initiatives, join activities without submitting proof, and approve employee attendance submissions.'
+                ? 'Browse CSR initiatives, join activities, and approve employee attendance submissions.'
                 : 'Register for upcoming events, submit attendance proofs, and browse community CSR initiatives.'}
             </p>
           </div>
@@ -262,7 +262,7 @@ const Social = () => {
                             onClick={() => handleRegister(a.id)}
                             className="w-full py-2 bg-sky-500 hover:bg-sky-600 text-white font-semibold text-xs rounded-xl shadow-md shadow-sky-500/10 active:translate-y-px transition-all"
                           >
-                            {isAdmin ? 'Join Activity (No Proof Needed)' : 'Register for Event'}
+                            {isAdmin ? 'Join Activity' : 'Register for Event'}
                           </button>
                         ) : part.status === 'Registered' && !isAdmin ? (
                           <button
@@ -280,7 +280,7 @@ const Social = () => {
                         ) : (
                           <div className="w-full py-2 bg-emerald-50 dark:bg-emerald-950/20 text-emerald-600 font-bold text-xs rounded-xl flex items-center justify-center space-x-1.5">
                             <CheckCircle className="w-4 h-4 text-emerald-500" />
-                            <span>{isAdmin ? 'Registered (No Proof Required)' : 'Participation Approved'}</span>
+                            <span>Participation Approved</span>
                           </div>
                         )}
                       </div>
