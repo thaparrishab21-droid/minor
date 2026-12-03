@@ -35,4 +35,4 @@ class Config:
 
     # Gemini API configurations
     GEMINI_API_KEY = os.environ.get('GEMINI_API_KEY', None)
-    GEMINI_MODEL = os.environ.get('GEMINI_MODEL', 'gemini-3.1-flash-lite')
+    GEMINI_MODEL = os.environ.get('GEMINI_MODEL', 'gemini-3.5-flash-lite')

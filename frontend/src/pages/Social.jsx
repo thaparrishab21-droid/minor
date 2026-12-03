@@ -15,7 +15,8 @@ import {
   ChevronRight,
   UserCheck,
   Send,
-  Sparkles
+  Sparkles,
+  X
 } from 'lucide-react';
 
 const Social = () => {
@@ -72,13 +73,17 @@ const Social = () => {
     fetchParticipations();
   }, [fetchActivities, fetchParticipations]);
 
-  // Registers the employee for a CSR activity
+  // Registers the user for a CSR activity
   const handleRegister = async (activityId) => {
     setErrorMsg('');
     setSuccessMsg('');
     try {
-      await api.post(`/csr-activities/${activityId}/register`);
-      setSuccessMsg("Successfully registered! You can now participate in this activity.");
+      const res = await api.post(`/csr-activities/${activityId}/register`);
+      if (res.data?.status === 'Approved') {
+        setSuccessMsg("Registered and approved automatically — no evidence proof required for Admin.");
+      } else {
+        setSuccessMsg("Successfully registered! You can now participate in this activity.");
+      }
       fetchParticipations();
       setTimeout(() => setSuccessMsg(''), 4000);
     } catch (err) {
@@ -131,10 +136,13 @@ const Social = () => {
     }
   };
 
-  // Returns matching participation details for a given activity
+  // Returns matching participation details for the logged-in user and a given activity
   const getParticipationForActivity = (activityId) => {
-    return participations.find(p => p.csr_activity_id === activityId);
+    return participations.find(p => p.csr_activity_id === activityId && p.employee_id === user?.id);
   };
+
+  const myParticipations = participations.filter(p => p.employee_id === user?.id);
+  const pendingReviewCount = participations.filter(p => p.status === 'Submitted').length;
 
   return (
     <div className="space-y-6">
@@ -148,7 +156,9 @@ const Social = () => {
           <div>
             <h1 className="text-xl font-bold text-slate-900 dark:text-white">CSR & Team Participations</h1>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-              Register for upcoming events, submit attendance proofs, and browse community CSR initiatives.
+              {isAdmin
+                ? 'Browse CSR initiatives, join activities without submitting proof, and approve employee attendance submissions.'
+                : 'Register for upcoming events, submit attendance proofs, and browse community CSR initiatives.'}
             </p>
           </div>
         </div>
@@ -192,6 +202,11 @@ const Social = () => {
           >
             <UserCheck className="w-4 h-4 mr-2" />
             Review Submissions
+            {pendingReviewCount > 0 && (
+              <span className="ml-2 px-1.5 py-0.5 text-[10px] font-bold rounded-full bg-amber-500 text-white">
+                {pendingReviewCount}
+              </span>
+            )}
           </button>
         )}
       </div>
@@ -247,9 +262,9 @@ const Social = () => {
                             onClick={() => handleRegister(a.id)}
                             className="w-full py-2 bg-sky-500 hover:bg-sky-600 text-white font-semibold text-xs rounded-xl shadow-md shadow-sky-500/10 active:translate-y-px transition-all"
                           >
-                            Register for Event
+                            {isAdmin ? 'Join Activity (No Proof Needed)' : 'Register for Event'}
                           </button>
-                        ) : part.status === 'Registered' ? (
+                        ) : part.status === 'Registered' && !isAdmin ? (
                           <button
                             onClick={() => openProofModal(part)}
                             className="w-full py-2 bg-amber-500 hover:bg-amber-600 text-white font-semibold text-xs rounded-xl shadow-md shadow-amber-500/10 active:translate-y-px transition-all flex items-center justify-center"
@@ -257,7 +272,7 @@ const Social = () => {
                             <Send className="w-3.5 h-3.5 mr-1.5" />
                             Submit Evidence Proof
                           </button>
-                        ) : part.status === 'Submitted' ? (
+                        ) : part.status === 'Submitted' && !isAdmin ? (
                           <div className="w-full py-2 bg-slate-100 dark:bg-slate-800 text-slate-500 font-semibold text-xs rounded-xl flex items-center justify-center space-x-1.5">
                             <Clock className="w-4 h-4 animate-spin text-amber-500" />
                             <span>Submitted (Awaiting Approval)</span>
@@ -265,7 +280,7 @@ const Social = () => {
                         ) : (
                           <div className="w-full py-2 bg-emerald-50 dark:bg-emerald-950/20 text-emerald-600 font-bold text-xs rounded-xl flex items-center justify-center space-x-1.5">
                             <CheckCircle className="w-4 h-4 text-emerald-500" />
-                            <span>Participation Approved</span>
+                            <span>{isAdmin ? 'Registered (No Proof Required)' : 'Participation Approved'}</span>
                           </div>
                         )}
                       </div>
@@ -287,7 +302,7 @@ const Social = () => {
                 <div className="flex flex-col items-center py-10 text-slate-400">
                   <Loader2 className="w-6 h-6 animate-spin text-sky-500" />
                 </div>
-              ) : participations.length === 0 ? (
+              ) : myParticipations.length === 0 ? (
                 <div className="text-center py-12 text-slate-400 text-xs">
                   You haven't registered or participated in any CSR events yet.
                 </div>
@@ -299,11 +314,11 @@ const Social = () => {
                       <th className="py-2.5">Date Logged</th>
                       <th className="py-2.5">Status</th>
                       <th className="py-2.5">Proof Link</th>
-                      <th className="py-2.5 text-right">Action</th>
+                      {!isAdmin && <th className="py-2.5 text-right">Action</th>}
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                    {participations.map((p) => (
+                    {myParticipations.map((p) => (
                       <tr key={p.id} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/20">
                         <td className="py-3 font-bold text-slate-900 dark:text-white">{p.csr_activity_title}</td>
                         <td className="py-3 text-slate-500">{p.submitted_at?.split('T')[0]}</td>
@@ -319,16 +334,18 @@ const Social = () => {
                             </a>
                           ) : '-'}
                         </td>
-                        <td className="py-3 text-right">
-                          {p.status === 'Registered' && (
-                            <button
-                              onClick={() => openProofModal(p)}
-                              className="py-1 px-3 bg-amber-500 hover:bg-amber-600 text-white font-semibold rounded-lg text-[10px] shadow-sm"
-                            >
-                              Upload Proof
-                            </button>
-                          )}
-                        </td>
+                        {!isAdmin && (
+                          <td className="py-3 text-right">
+                            {p.status === 'Registered' && (
+                              <button
+                                onClick={() => openProofModal(p)}
+                                className="py-1 px-3 bg-amber-500 hover:bg-amber-600 text-white font-semibold rounded-lg text-[10px] shadow-sm"
+                              >
+                                Upload Proof
+                              </button>
+                            )}
+                          </td>
+                        )}
                       </tr>
                     ))}
                   </tbody>
@@ -393,8 +410,8 @@ const Social = () => {
 
       </div>
 
-      {/* MODAL: EVIDENCE SUBMISSION */}
-      {proofModalOpen && (
+      {/* MODAL: EVIDENCE SUBMISSION (Employees only) */}
+      {proofModalOpen && !isAdmin && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-sm">
           <div className="w-full max-w-md bg-white border border-slate-200 dark:bg-darkbg-900 dark:border-slate-800 rounded-2xl shadow-xl overflow-hidden">
             

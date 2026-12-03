@@ -228,11 +228,12 @@ def get_esg_database_context(department_id=None, user=None):
     context_lines.append(f"- Overdue Tickets: **{len(overdue_issues)}**")
     context_lines.append(f"- Resolved: **{len(resolved_issues)}**")
 
-    if open_issues:
+    active_issues = [i for i in issues if i in open_issues or i in overdue_issues]
+    if active_issues:
         context_lines.append("\n### Open & Overdue Issue Specifics:")
         context_lines.append("| Title | Severity | Due Date | Status | Assigned Owner |")
         context_lines.append("| --- | --- | --- | --- | --- |")
-        for i in open_issues:
+        for i in active_issues:
             owner_name = i.owner.name if i.owner else "Unassigned"
             status_str = "OVERDUE" if i in overdue_issues else i.status
             context_lines.append(f"| {i.title} | {i.severity} | {i.due_date} | **{status_str}** | {owner_name} |")
@@ -279,10 +280,31 @@ def get_gemini_client():
     if not api_key or api_key == "your_gemini_api_key_here":
         return None
     try:
-        return genai.Client(api_key=api_key)
+        return genai.Client(
+            api_key=api_key,
+            http_options=types.HttpOptions(
+                timeout=25000,
+                retry_options=types.HttpRetryOptions(
+                    attempts=2,
+                    initial_delay=0.5,
+                    max_delay=2.0,
+                ),
+            ),
+        )
     except Exception as e:
         print(f"Warning: Failed to initialize Google GenAI Client: {e}")
         return None
+
+
+def _append_turn(contents, role, text):
+    """Appends a text turn to contents, merging consecutive turns with the same role."""
+    if contents and contents[-1].role == role:
+        last_parts = contents[-1].parts
+        prev_text = (last_parts[0].text if last_parts else None) or ""
+        merged_text = f"{prev_text}\n\n{text}" if prev_text else text
+        contents[-1] = types.Content(role=role, parts=[types.Part.from_text(text=merged_text)])
+    else:
+        contents.append(types.Content(role=role, parts=[types.Part.from_text(text=text)]))
 
 
 def call_gemini_api(prompt_or_contents, system_instruction, history=None):
@@ -295,10 +317,17 @@ def call_gemini_api(prompt_or_contents, system_instruction, history=None):
     if not client:
         return None
 
-    # Preferred model from environment, default to gemini-3.1-flash-lite
-    configured_model = os.environ.get("GEMINI_MODEL", "gemini-3.1-flash-lite").strip() or "gemini-3.1-flash-lite"
+    # Preferred model from environment, default to gemini-3.5-flash-lite
+    configured_model = os.environ.get("GEMINI_MODEL", "gemini-3.5-flash-lite").strip() or "gemini-3.5-flash-lite"
     candidate_models = [configured_model]
-    for fallback in ["gemini-3.1-flash-lite", "gemini-3.5-flash", "gemini-3.8-flash", "gemini-3.7-flash"]:
+    for fallback in [
+        "gemini-3.5-flash-lite",
+        "gemini-3.6-flash",
+        "gemini-3.5-flash",
+        "gemini-3.7-flash",
+        "gemini-3.8-flash",
+        "gemini-3.1-flash-lite",
+    ]:
         if fallback not in candidate_models:
             candidate_models.append(fallback)
 
@@ -317,21 +346,12 @@ def call_gemini_api(prompt_or_contents, system_instruction, history=None):
                 continue
 
             role = "user" if sender == "user" else "model"
-            # Ensure proper turn alternation
-            if contents and contents[-1].role == role:
-                prev_text = contents[-1].parts[0].text
-                contents[-1] = types.Content(role=role, parts=[types.Part.from_text(text=f"{prev_text}\n\n{text}")])
-            else:
-                contents.append(types.Content(role=role, parts=[types.Part.from_text(text=text)]))
+            _append_turn(contents, role, text)
 
     # Append the current prompt / query
     if isinstance(prompt_or_contents, str):
         query_str = prompt_or_contents.strip()
-        if contents and contents[-1].role == "user":
-            prev_text = contents[-1].parts[0].text
-            contents[-1] = types.Content(role="user", parts=[types.Part.from_text(text=f"{prev_text}\n\n{query_str}")])
-        else:
-            contents.append(types.Content(role="user", parts=[types.Part.from_text(text=query_str)]))
+        _append_turn(contents, "user", query_str)
     elif isinstance(prompt_or_contents, list):
         contents = prompt_or_contents
     else:
@@ -356,15 +376,25 @@ def call_gemini_api(prompt_or_contents, system_instruction, history=None):
                 return response.text
         except APIError as api_err:
             print(f"Gemini API error with model {model_name}: {api_err}")
-            # If 404, 503, 429, not found, or temporary unavailability, fail over to next model
+            # Fail over to next candidate model on model unavailability, quota, or transient server errors
             err_str = str(api_err).lower()
-            if any(term in err_str for term in ["404", "503", "429", "not found", "unavailable", "high demand"]):
+            failover_terms = [
+                "404", "429", "500", "503", "504",
+                "not found", "not_found", "unavailable", "high demand",
+                "resource_exhausted", "quota", "overloaded",
+            ]
+            if any(term in err_str for term in failover_terms):
                 continue
             break
         except Exception as err:
             print(f"Unexpected exception calling Gemini ({model_name}): {err}")
             err_str = str(err).lower()
-            if any(term in err_str for term in ["503", "404", "429", "unavailable", "high demand"]):
+            failover_terms = [
+                "404", "429", "500", "503", "504",
+                "not found", "not_found", "unavailable", "high demand",
+                "resource_exhausted", "quota", "overloaded", "timeout",
+            ]
+            if any(term in err_str for term in failover_terms):
                 continue
             break
 
@@ -687,8 +717,9 @@ def ask_esg_copilot(query, history=None, user=None):
     Combines live EcoSphere database context with conversational history and calls Google Gemini API.
     Gracefully falls back to dynamic database responder if GEMINI_API_KEY is not configured or on API failure.
     """
-    dept_id = user.department_id if user and getattr(user, 'department_id', None) else None
-    db_context = get_esg_database_context(department_id=dept_id, user=user)
+    # Provide full organization ESG context (Admins and Employees both view org-wide ESG benchmarks;
+    # user's specific role and assigned department are included inside the user context section).
+    db_context = get_esg_database_context(department_id=None, user=user)
 
     user_role = user.role if user and getattr(user, 'role', None) else "Employee"
     user_name = user.name if user and getattr(user, 'name', None) else "Team Member"

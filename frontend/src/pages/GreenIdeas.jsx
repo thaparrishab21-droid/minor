@@ -23,7 +23,7 @@ const CATEGORIES = ['Environmental', 'Social', 'Governance', 'Other'];
 const DEPARTMENTS = ['Sustainability', 'Engineering', 'Operations', 'Sales'];
 
 const GreenIdeas = () => {
-  const { user, isAdmin } = useAuth();
+  const { isAdmin } = useAuth();
   const [ideas, setIdeas] = useState([]);
   const [leaderboard, setLeaderboard] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -173,7 +173,9 @@ const GreenIdeas = () => {
         <div>
           <h1 className="text-xl font-bold text-slate-900 dark:text-white">Green Ideas Portal</h1>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-            Crowdsource company sustainability initiatives. Submitting ideas that get approved and implemented awards points and XP!
+            {isAdmin()
+              ? 'Review, approve, or reject employee sustainability initiatives.'
+              : 'Crowdsource company sustainability initiatives. Submitting ideas that get approved and implemented awards points and XP!'}
           </p>
         </div>
       </div>
@@ -183,80 +185,82 @@ const GreenIdeas = () => {
         {/* Submit Idea & Leaderboard Column (Left/Side) */}
         <div className="lg:col-span-1 space-y-8">
           
-          {/* Submit Form */}
-          <div className="bg-white dark:bg-darkbg-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-sm">
-            <h3 className="text-xs font-bold text-slate-900 dark:text-white uppercase tracking-wider flex items-center mb-4">
-              <Plus className="w-4 h-4 text-indigo-500 mr-1.5" />
-              Submit Sustainability Idea
-            </h3>
-            
-            <form onSubmit={handleSubmit(onSubmit)} className="space-y-3.5">
-              <div className="space-y-1">
-                <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider">Title</label>
-                <input
-                  type="text"
-                  placeholder="e.g. Energy efficient solar roof"
-                  {...register('title', { required: 'Required', maxLength: 150 })}
-                  className="w-full px-3 py-1.5 text-xs rounded-xl bg-slate-50 border border-slate-200 dark:bg-darkbg-950 dark:border-slate-800 dark:text-slate-100 outline-none focus:bg-white focus:ring-2 focus:ring-indigo-500 transition-all"
-                />
-                {errors.title && <span className="text-[10px] text-rose-500">{errors.title.message}</span>}
-              </div>
+          {/* Submit Form (Employees only - Admins only review/approve/reject) */}
+          {!isAdmin() && (
+            <div className="bg-white dark:bg-darkbg-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-sm">
+              <h3 className="text-xs font-bold text-slate-900 dark:text-white uppercase tracking-wider flex items-center mb-4">
+                <Plus className="w-4 h-4 text-indigo-500 mr-1.5" />
+                Submit Sustainability Idea
+              </h3>
+              
+              <form onSubmit={handleSubmit(onSubmit)} className="space-y-3.5">
+                <div className="space-y-1">
+                  <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider">Title</label>
+                  <input
+                    type="text"
+                    placeholder="e.g. Energy efficient solar roof"
+                    {...register('title', { required: 'Required', maxLength: 150 })}
+                    className="w-full px-3 py-1.5 text-xs rounded-xl bg-slate-50 border border-slate-200 dark:bg-darkbg-950 dark:border-slate-800 dark:text-slate-100 outline-none focus:bg-white focus:ring-2 focus:ring-indigo-500 transition-all"
+                  />
+                  {errors.title && <span className="text-[10px] text-rose-500">{errors.title.message}</span>}
+                </div>
 
-              <div className="space-y-1">
-                <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider">Description</label>
-                <textarea
-                  placeholder="What is the plan, budget, and impact?"
-                  rows={4}
-                  {...register('description', { required: 'Required', minLength: 5 })}
-                  className="w-full px-3 py-1.5 text-xs rounded-xl bg-slate-50 border border-slate-200 dark:bg-darkbg-950 dark:border-slate-800 dark:text-slate-100 outline-none focus:bg-white focus:ring-2 focus:ring-indigo-500 transition-all resize-none"
-                />
-                {errors.description && <span className="text-[10px] text-rose-500">{errors.description.message}</span>}
-              </div>
+                <div className="space-y-1">
+                  <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider">Description</label>
+                  <textarea
+                    placeholder="What is the plan, budget, and impact?"
+                    rows={4}
+                    {...register('description', { required: 'Required', minLength: 5 })}
+                    className="w-full px-3 py-1.5 text-xs rounded-xl bg-slate-50 border border-slate-200 dark:bg-darkbg-950 dark:border-slate-800 dark:text-slate-100 outline-none focus:bg-white focus:ring-2 focus:ring-indigo-500 transition-all resize-none"
+                  />
+                  {errors.description && <span className="text-[10px] text-rose-500">{errors.description.message}</span>}
+                </div>
 
-              <div className="space-y-1">
-                <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider">Category</label>
-                <select
-                  {...register('category', { required: 'Required' })}
-                  className="w-full px-3 py-1.5 text-xs rounded-xl bg-slate-50 border border-slate-200 dark:bg-darkbg-950 dark:border-slate-800 dark:text-slate-100 outline-none focus:bg-white focus:ring-2 focus:ring-indigo-500 transition-all"
+                <div className="space-y-1">
+                  <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider">Category</label>
+                  <select
+                    {...register('category', { required: 'Required' })}
+                    className="w-full px-3 py-1.5 text-xs rounded-xl bg-slate-50 border border-slate-200 dark:bg-darkbg-950 dark:border-slate-800 dark:text-slate-100 outline-none focus:bg-white focus:ring-2 focus:ring-indigo-500 transition-all"
+                  >
+                    {CATEGORIES.map(c => <option key={c} value={c}>{c}</option>)}
+                  </select>
+                </div>
+
+                <div className="space-y-1">
+                  <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider">Target Division</label>
+                  <select
+                    {...register('department', { required: 'Required' })}
+                    className="w-full px-3 py-1.5 text-xs rounded-xl bg-slate-50 border border-slate-200 dark:bg-darkbg-950 dark:border-slate-800 dark:text-slate-100 outline-none focus:bg-white focus:ring-2 focus:ring-indigo-500 transition-all"
+                  >
+                    {DEPARTMENTS.map(d => <option key={d} value={d}>{d}</option>)}
+                  </select>
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={submitting}
+                  className="w-full py-2 bg-indigo-500 hover:bg-indigo-600 disabled:opacity-50 text-white font-bold text-xs rounded-xl transition-all shadow-md shadow-indigo-500/20 flex items-center justify-center space-x-1"
                 >
-                  {CATEGORIES.map(c => <option key={c} value={c}>{c}</option>)}
-                </select>
-              </div>
+                  {submitting ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <span>Submit to Committee</span>
+                  )}
+                </button>
+              </form>
 
-              <div className="space-y-1">
-                <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider">Target Division</label>
-                <select
-                  {...register('department', { required: 'Required' })}
-                  className="w-full px-3 py-1.5 text-xs rounded-xl bg-slate-50 border border-slate-200 dark:bg-darkbg-950 dark:border-slate-800 dark:text-slate-100 outline-none focus:bg-white focus:ring-2 focus:ring-indigo-500 transition-all"
-                >
-                  {DEPARTMENTS.map(d => <option key={d} value={d}>{d}</option>)}
-                </select>
-              </div>
-
-              <button
-                type="submit"
-                disabled={submitting}
-                className="w-full py-2 bg-indigo-500 hover:bg-indigo-600 disabled:opacity-50 text-white font-bold text-xs rounded-xl transition-all shadow-md shadow-indigo-500/20 flex items-center justify-center space-x-1"
-              >
-                {submitting ? (
-                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                ) : (
-                  <span>Submit to Committee</span>
-                )}
-              </button>
-            </form>
-
-            {successMsg && (
-              <div className="mt-3 p-3 bg-emerald-50 border border-emerald-100 rounded-xl text-[10px] text-emerald-600 font-medium">
-                {successMsg}
-              </div>
-            )}
-            {errorMsg && (
-              <div className="mt-3 p-3 bg-rose-50 border border-rose-100 rounded-xl text-[10px] text-rose-600 font-medium">
-                {errorMsg}
-              </div>
-            )}
-          </div>
+              {successMsg && (
+                <div className="mt-3 p-3 bg-emerald-50 border border-emerald-100 rounded-xl text-[10px] text-emerald-600 font-medium">
+                  {successMsg}
+                </div>
+              )}
+              {errorMsg && (
+                <div className="mt-3 p-3 bg-rose-50 border border-rose-100 rounded-xl text-[10px] text-rose-600 font-medium">
+                  {errorMsg}
+                </div>
+              )}
+            </div>
+          )}
 
            {/* Leaderboard Panel */}
            {leaderboard && (
@@ -348,7 +352,11 @@ const GreenIdeas = () => {
             <div className="bg-white dark:bg-darkbg-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-12 text-center text-slate-400 flex flex-col items-center justify-center py-20">
               <Inbox className="w-10 h-10 text-slate-350 dark:text-slate-700 mb-3" />
               <p className="text-xs font-semibold text-slate-650 dark:text-slate-300">No ideas matching filter criteria</p>
-              <p className="text-[10px] text-slate-400 mt-1">Be the first to submit a proposal for this category or department!</p>
+              <p className="text-[10px] text-slate-400 mt-1">
+                {isAdmin()
+                  ? 'No employee proposals match the selected filters.'
+                  : 'Be the first to submit a proposal for this category or department!'}
+              </p>
             </div>
           ) : (
             <div className="space-y-4">

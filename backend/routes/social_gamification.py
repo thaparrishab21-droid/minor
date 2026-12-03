@@ -142,11 +142,14 @@ def register_csr_activity(id):
     if existing:
         return jsonify({"message": "You are already registered for this activity"}), 400
 
+    is_admin = employee.role == 'Admin'
+    now = get_utc_now()
     participation = EmployeeParticipation(
         employee_id=employee.id,
         csr_activity_id=activity.id,
-        status="Registered",
-        submitted_at=get_utc_now()
+        status="Approved" if is_admin else "Registered",
+        submitted_at=now,
+        approved_at=now if is_admin else None
     )
     db.session.add(participation)
     db.session.commit()
@@ -179,6 +182,12 @@ def submit_participation_proof(id):
     participation = EmployeeParticipation.query.get_or_404(id)
     if participation.employee_id != employee.id and employee.role != 'Admin':
         return jsonify({"message": "Unauthorized access"}), 403
+
+    if employee.role == 'Admin' and participation.employee_id == employee.id:
+        participation.status = "Approved"
+        participation.approved_at = get_utc_now()
+        db.session.commit()
+        return jsonify(participation.to_dict()), 200
 
     data = request.get_json()
     if not data or not data.get('proof_url'):

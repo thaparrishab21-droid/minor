@@ -364,10 +364,12 @@ def get_esg_predictions():
 # 5. GREEN IDEAS PORTAL
 # ==========================================
 @premium_bp.route('/green-ideas', methods=['POST'])
-@jwt_required()
+@role_required(['Employee'])
 def create_green_idea():
     current_user_email = get_jwt_identity()
     employee = Employee.query.filter_by(email=current_user_email).first_or_404()
+    if employee.role == 'Admin':
+        return jsonify({"message": "Admins cannot submit green ideas. Only employees can submit ideas."}), 403
     
     try:
         data = GreenIdeaSchema().load(request.get_json() or {})

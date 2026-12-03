@@ -2,8 +2,12 @@
   "venvPath": "./backend",
   "venv": "venv",
   "extraPaths": [
+    "./backend",
     "./backend/routes",
     "./backend/services",
-    "./backend/models"
+    "./backend/models",
+    "./backend/utils",
+    "./backend/controllers",
+    "./backend/middleware"
   ]
 }
